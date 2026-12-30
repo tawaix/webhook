@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tung Nam Webhook Chat</title>
+  <style>
+    :root{
+      --bg:#0b0f1a;
+      --card:#111a2e;
+      --muted:#8ea0c7;
+      --text:#e8eeff;
+      --stroke:rgba(255,255,255,.10);
+      --btn:#1d2a4d;
+      --btn2:#22335f;
+      --good:#5cff9a;
+      --bad:#ff5c7a;
+      --warn:#ffd65c;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      background: radial-gradient(1200px 600px at 20% 0%, #1a2a66 0%, transparent 55%),
+                  radial-gradient(900px 450px at 90% 20%, #3a145a 0%, transparent 60%),
+                  var(--bg);
+      color:var(--text);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+    }
+    .wrap{
+      width:min(880px, 100%);
+      display:grid;
+      grid-template-columns: 1fr;
+      gap:14px;
+    }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid var(--stroke);
+      border-radius:16px;
+      overflow:hidden;
+      box-shadow: 0 12px 40px rgba(0,0,0,.35);
+    }
+    .head{
+      padding:16px 16px 12px;
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      gap:12px;
+    }
+    .title{
+      font-weight:800;
+      letter-spacing:.2px;
+      font-size:18px;
+      margin:0;
+    }
+    .sub{
+      margin:6px 0 0;
+      color:var(--muted);
+      font-size:13px;
+      line-height:1.35;
+    }
+    .body{ padding:16px; display:grid; gap:12px; }
+    .row{ display:grid; gap:8px; }
+    label{ font-size:13px; color:var(--muted); }
+    input, textarea{
+      width:100%;
+      padding:12px 12px;
+      border-radius:12px;
+      border:1px solid var(--stroke);
+      background: rgba(10,14,28,.55);
+      color:var(--text);
+      outline:none;
+    }
+    textarea{ min-height:110px; resize:vertical; }
+    .actions{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      margin-top:4px;
+    }
+    button{
+      appearance:none;
+      border:1px solid var(--stroke);
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      color:var(--text);
+      padding:10px 14px;
+      border-radius:12px;
+      cursor:pointer;
+      font-weight:700;
+      transition: transform .08s ease, background .12s ease;
+    }
+    button:hover{ background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.03)); }
+    button:active{ transform: translateY(1px); }
+    button.secondary{ background: rgba(255,255,255,.03); }
+    button.danger{ border-color: rgba(255,92,122,.35); }
+    .meta{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      color:var(--muted);
+      font-size:13px;
+      padding:0 16px 16px;
+    }
+    .pill{
+      border:1px solid var(--stroke);
+      background: rgba(0,0,0,.18);
+      padding:6px 10px;
+      border-radius:999px;
+    }
+    .log{
+      padding:12px 16px 16px;
+      border-top:1px solid var(--stroke);
+      background: rgba(0,0,0,.18);
+    }
+    .log pre{
+      margin:0;
+      white-space:pre-wrap;
+      word-break:break-word;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size:12.5px;
+      line-height:1.4;
+      color:#dce6ff;
+      max-height:240px;
+      overflow:auto;
+    }
+    .hint{ color:var(--muted); font-size:12px; }
+    .right{ margin-left:auto; display:flex; gap:10px; flex-wrap:wrap; }
+    .ok{ color:var(--good); }
+    .bad{ color:var(--bad); }
+    .warn{ color:var(--warn); }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="head">
+        <div>
+          <p class="title">Discord Webhook Chat</p>
+          <p class="sub">3 ô nhập + 3 nút gửi (1 / 10 / 100). Có log và tự né rate-limit (429) để khỏi “đập đầu vào Discord”.</p>
+        </div>
+        <div class="right">
+          <button class="secondary" id="btnFill">Dán mẫu webhook</button>
+          <button class="danger" id="btnStop" disabled>Dừng</button>
+        </div>
+      </div>
+
+      <div class="body">
+        <div class="row">
+          <label for="webhook">1) Webhook URL</label>
+          <input id="webhook" placeholder="https://discord.com/api/webhooks/...../....." />
+          <div class="hint">Tip: để tránh lỗi CORS trên vài trình duyệt, nên mở file bằng Chrome/Edge; nếu vẫn bị chặn thì cần host file này (GitHub Pages, Vercel, v.v.).</div>
+        </div>
+
+        <div class="row">
+          <label for="username">2) Tên hiển thị (tuỳ chọn)</label>
+          <input id="username" placeholder="Tung Nam Webhook Bot (optional)" />
+        </div>
+
+        <div class="row">
+          <label for="content">3) Nội dung tin nhắn</label>
+          <textarea id="content" placeholder="Nhập tin nhắn cần gửi..."></textarea>
+          <div class="hint">Discord giới hạn content khoảng 2000 ký tự. Dài quá là fail.</div>
+        </div>
+
+        <div class="actions">
+          <button id="send1">Gửi 1 lần</button>
+          <button id="send10">Gửi 10 lần</button>
+          <button id="send100">Gửi 100 lần</button>
+          <span class="pill">Delay cơ bản: <b id="delayLabel">350ms</b></span>
+          <span class="pill">Trạng thái: <b id="state" class="warn">Idle</b></span>
+        </div>
+      </div>
+
+      <div class="meta">
+        <span class="pill">Thành công: <b id="okCount">0</b></span>
+        <span class="pill">Thất bại: <b id="failCount">0</b></span>
+        <span class="pill">Đã gửi: <b id="sentCount">0</b></span>
+        <span class="pill">Mục tiêu: <b id="targetCount">0</b></span>
+      </div>
+
+      <div class="log">
+        <pre id="log"></pre>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // Default webhook bạn đưa (tự dán vào khi bấm "Dán mẫu webhook")
+  const DEFAULT_WEBHOOK = "https://discord.com/api/webhooks/1463874790132678799/Xlv1XwNn3kESy49Gcp2pxbpjOlhza4VR_XTtbq7I_7392W1FFbEL3-KoBqyGI7j5q9Vx";
+
+  const $ = (id) => document.getElementById(id);
+
+  const elWebhook = $("webhook");
+  const elUser = $("username");
+  const elContent = $("content");
+
+  const elLog = $("log");
+  const elState = $("state");
+  const elDelayLabel = $("delayLabel");
+
+  const elOK = $("okCount");
+  const elFail = $("failCount");
+  const elSent = $("sentCount");
+  const elTarget = $("targetCount");
+
+  const btnStop = $("btnStop");
+  const btnFill = $("btnFill");
+
+  const btn1 = $("send1");
+  const btn10 = $("send10");
+  const btn100 = $("send100");
+
+  // Bạn có thể chỉnh ở đây
+  const BASE_DELAY_MS = 350; // delay giữa các lần gửi (khi không bị rate limit)
+  elDelayLabel.textContent = `${BASE_DELAY_MS}ms`;
+
+  let running = false;
+  let stopFlag = false;
+
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+  function setState(text, cls) {
+    elState.textContent = text;
+    elState.className = cls || "warn";
+  }
+
+  function log(line, kind) {
+    const t = new Date().toLocaleTimeString();
+    const prefix = kind === "ok" ? "[OK]" : kind === "bad" ? "[FAIL]" : kind === "warn" ? "[WARN]" : "[INFO]";
+    elLog.textContent += `${t} ${prefix} ${line}\n`;
+    elLog.scrollTop = elLog.scrollHeight;
+  }
+
+  function setButtons(disabled) {
+    btn1.disabled = disabled;
+    btn10.disabled = disabled;
+    btn100.disabled = disabled;
+    btnFill.disabled = disabled;
+    btnStop.disabled = !disabled;
+  }
+
+  function resetCounters() {
+    elOK.textContent = "0";
+    elFail.textContent = "0";
+    elSent.textContent = "0";
+    elTarget.textContent = "0";
+  }
+
+  function inc(el) {
+    el.textContent = String((parseInt(el.textContent, 10) || 0) + 1);
+  }
+
+  function validWebhook(url) {
+    try {
+      const u = new URL(url);
+      return /discord\.com$/.test(u.hostname) && u.pathname.includes("/api/webhooks/");
+    } catch { return false; }
+  }
+
+  async function sendOnce(webhookUrl, payload) {
+    // Discord webhook: POST JSON {content, username, avatar_url, embeds...}
+    const res = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    // 204 No Content là "thành công" phổ biến cho webhook
+    if (res.status === 204 || res.ok) {
+      return { ok: true, status: res.status };
+    }
+
+    // Rate limit
+    if (res.status === 429) {
+      let data = null;
+      try { data = await res.json(); } catch {}
+      const retryAfterMs = data && typeof data.retry_after === "number"
+        ? Math.ceil(data.retry_after * 1000)
+        : 1500;
+      return { ok: false, status: 429, retryAfterMs, data };
+    }
+
+    // Lỗi khác
+    let txt = "";
+    try { txt = await res.text(); } catch {}
+    return { ok: false, status: res.status, text: txt };
+  }
+
+  async function runBatch(n) {
+    const webhookUrl = elWebhook.value.trim();
+    const content = elContent.value;
+
+    if (!validWebhook(webhookUrl)) {
+      log("Webhook URL không hợp lệ hoặc không phải discord.com/api/webhooks/ ...", "bad");
+      setState("Webhook invalid", "bad");
+      return;
+    }
+    if (!content || !content.trim()) {
+      log("Chưa nhập nội dung tin nhắn.", "bad");
+      setState("No message", "bad");
+      return;
+    }
+    if (content.length > 2000) {
+      log(`Tin nhắn dài ${content.length} ký tự (quá giới hạn ~2000).`, "bad");
+      setState("Too long", "bad");
+      return;
+    }
+
+    if (running) return;
+    running = true;
+    stopFlag = false;
+
+    setButtons(true);
+    resetCounters();
+    elTarget.textContent = String(n);
+    setState("Sending...", "warn");
+    log(`Bắt đầu gửi ${n} lần.`, "info");
+
+    const basePayload = {
+      content: content,
+    };
+    const user = elUser.value.trim();
+    if (user) basePayload.username = user;
+
+    for (let i = 1; i <= n; i++) {
+      if (stopFlag) {
+        log("Đã dừng theo yêu cầu.", "warn");
+        setState("Stopped", "warn");
+        break;
+      }
+
+      const result = await sendOnce(webhookUrl, basePayload);
+
+      if (result.ok) {
+        inc(elOK);
+        inc(elSent);
+        log(`Gửi #${i} thành công (status ${result.status}).`, "ok");
+        await sleep(BASE_DELAY_MS);
+        continue;
+      }
+
+      // Rate limited: chờ rồi retry cùng index
+      if (result.status === 429) {
+        log(`Bị rate limit (429). Chờ ${result.retryAfterMs}ms rồi thử lại #${i}...`, "warn");
+        await sleep(result.retryAfterMs + 50);
+        i--; // retry
+        continue;
+      }
+
+      inc(elFail);
+      inc(elSent);
+      log(`Gửi #${i} thất bại (status ${result.status}). ${result.text ? "Body: " + result.text.slice(0, 200) : ""}`, "bad");
+      await sleep(BASE_DELAY_MS);
+    }
+
+    running = false;
+    setButtons(false);
+
+    const ok = parseInt(elOK.textContent, 10) || 0;
+    const fail = parseInt(elFail.textContent, 10) || 0;
+    const sent = parseInt(elSent.textContent, 10) || 0;
+
+    if (!stopFlag) setState("Done", ok > 0 && fail === 0 ? "ok" : fail > 0 ? "warn" : "warn");
+    log(`Kết thúc. Sent=${sent}, OK=${ok}, FAIL=${fail}.`, fail ? "warn" : "ok");
+  }
+
+  btn1.addEventListener("click", () => runBatch(1));
+  btn10.addEventListener("click", () => runBatch(10));
+  btn100.addEventListener("click", () => runBatch(100));
+
+  btnStop.addEventListener("click", () => {
+    if (!running) return;
+    stopFlag = true;
+    setState("Stopping...", "warn");
+    log("Đang dừng...", "warn");
+  });
+
+  btnFill.addEventListener("click", () => {
+    elWebhook.value = DEFAULT_WEBHOOK;
+    if (!elUser.value.trim()) elUser.value = "Tung Nam Webhook Bot";
+    log("Đã dán webhook mẫu vào ô Webhook URL.", "info");
+  });
+
+  // preload nhẹ
+  log("Sẵn sàng. Nhập webhook + tin nhắn, rồi bấm nút gửi.", "info");
+})();
+</script>
+</body>
+</html>
